@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiekoutsa V3</title>
+<style>
+:root{--bg:#090b16;--panel:#171c32;--line:#303858;--txt:#f7f7ff;--muted:#aab1cc;--pink:#ff4d9d;--violet:#7868ff;--green:#42d6a4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#282052,transparent 36%),var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:24px 16px 55px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{font-size:28px;font-weight:950;letter-spacing:-1.5px}.logo span{color:var(--pink)}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:6px 10px;border-radius:99px}h1{font-size:clamp(36px,8vw,56px);line-height:1.02;letter-spacing:-2px;margin:42px 0 10px}.grad{background:linear-gradient(90deg,var(--pink),#8d7aff);background-clip:text;color:transparent}.muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#1a2039,#111528);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{margin:13px 0}.field label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}input,select{width:100%;padding:13px;border:1px solid #3b4569;border-radius:12px;background:#0d1225;color:white;font:inherit}button{border:0;border-radius:12px;padding:13px 17px;color:white;font-weight:800;font-size:15px;background:linear-gradient(100deg,var(--pink),var(--violet));cursor:pointer}.secondary{background:#242d4d;border:1px solid #3a456b}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.hide{display:none!important}.code{font-size:36px;font-weight:950;letter-spacing:7px;text-align:center;padding:12px}.player{display:inline-block;background:#242c4b;border-radius:10px;padding:8px 11px;margin:4px}.score{float:right;color:var(--green);font-weight:850}.track{background:#0d1225;border:1px dashed #465078;padding:20px;border-radius:15px;margin-top:12px;text-align:center}.status{min-height:25px;color:var(--green);margin-top:10px}.notice{font-size:13px;color:#d9d2ec;background:#21182e;border-left:3px solid var(--pink);padding:10px;border-radius:8px}.foot{font-size:12px;color:#8790ae;margin-top:24px}audio{width:100%;margin-top:12px}@media(max-width:600px){.grid{grid-template-columns:1fr}.row>*{flex:1 1 100%}}
+</style></head><body><main class="wrap">
+<header class="top"><div class="logo">kiekou<span>tsa</span> ♪</div><div class="tag">V3 • MULTIJOUEUR EN LIGNE</div></header>
+<h1>Le blind test,<br><span class="grad">tous ensemble.</span></h1><p class="muted">Crée un salon et invite tes amis avec un code à 6 caractères.</p>
+<section class="panel" id="home"><div class="grid">
+<div><h2>Créer un salon</h2><div class="field"><label>Ton pseudo</label><input id="hostName" maxlength="18" placeholder="Ton pseudo"></div><button id="create">Créer un salon</button></div>
+<div><h2>Rejoindre</h2><div class="field"><label>Ton pseudo</label><input id="guestName" maxlength="18" placeholder="Ton pseudo"></div><div class="field"><label>Code du salon</label><input id="roomCodeInput" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:4px"></div><button class="secondary" id="join">Rejoindre le salon</button></div>
+</div><div class="status" id="homeStatus"></div></section>
+<section class="panel hide" id="lobby"><div class="muted">CODE À PARTAGER À TES AMIS</div><div class="code" id="code">------</div><div class="row"><button class="secondary" id="copy">Copier le code</button><button class="secondary" id="leave">Quitter le salon</button></div><h2>Joueurs connectés <span class="muted" id="count"></span></h2><div id="players"></div>
+<div id="hostControls"><div class="field"><label>Extraits audio (MP3, M4A, WAV…)</label><input type="file" id="files" accept="audio/*" multiple></div><div class="muted" id="fileInfo">Ajoute des fichiers nommés par exemple « Artiste - Titre.mp3 ».</div><div class="field"><label>Nombre de manches</label><select id="rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div><button id="start">Lancer la partie</button></div><p class="status" id="lobbyStatus"></p></section>
+<section class="panel hide" id="game"><div class="row"><div><b id="roundLabel">Manche</b><div class="muted">Le premier qui trouve gagne le point.</div></div><div style="text-align:right"><span class="tag" id="gameCode"></span></div></div><div id="scoreboard" style="margin:12px 0"></div>
+<div class="track"><div style="font-size:28px">🎧</div><b>Extrait mystère</b><audio id="audio" controls></audio><div class="muted" id="gameInfo">Écoute et devine !</div></div>
+<div class="field"><label>Ta réponse</label><input id="answer" placeholder="Titre ou artiste…" autocomplete="off"></div><div class="row"><button id="submit">Valider ma réponse</button><button class="secondary hide" id="reveal">Révéler la réponse</button><button class="secondary hide" id="next">Manche suivante →</button></div><div class="status" id="gameStatus"></div></section>
+<section class="panel hide" id="finished"><h2>🏆 Partie terminée</h2><div id="finalBoard"></div><button id="backHome">Retour à l'accueil</button></section>
+<p class="foot">Les extraits sont envoyés au serveur du salon pour être lus par les participants. Utilise uniquement des fichiers audio que tu as le droit de partager. Taille maximale : 25 Mo par fichier.</p>
+</main><script src="/socket.io/socket.io.js"></script><script>
+const socket=io();const $=id=>document.getElementById(id);let room=null,isHost=false,uploaded=[];
+function show(which){['home','lobby','game','finished'].forEach(id=>$(id).classList.toggle('hide',id!==which))}
+function msg(id,s){$(id).textContent=s}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(r){room=r;$('code').textContent=r.code;$('gameCode').textContent=r.code;$('count').textContent=`(${r.players.length}/12)`;$('players').innerHTML=r.players.map(p=>`<span class="player">${esc(p.name)} ${p.host?'👑':''}</span>`).join('');isHost=r.hostId===socket.id;$('hostControls').classList.toggle('hide',!isHost);$('reveal').classList.toggle('hide',!isHost);$('next').classList.toggle('hide',!isHost);
+if(r.state==='lobby'){show('lobby');return}
+if(r.state==='finished'){show('finished');$('finalBoard').innerHTML=[...r.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<p>${i+1}. <b>${esc(p.name)}</b><span class="score">${p.score} pt(s)</span></p>`).join('');return}
+show('game');$('roundLabel').textContent=`Manche ${r.round+1} / ${r.total}`;$('scoreboard').innerHTML=r.players.map(p=>`<span class="player">${esc(p.name)} <b class="score">${p.score}</b></span>`).join('');
+if(r.currentTrack && $('audio').dataset.url!==r.currentTrack.url){$('audio').src=r.currentTrack.url;$('audio').dataset.url=r.currentTrack.url;$('audio').load();msg('gameInfo','Nouvel extrait : appuie sur lecture.')}
+$('submit').disabled=!!r.revealed;$('answer').disabled=!!r.revealed;
+}
+$('create').onclick=()=>socket.emit('room:create',{name:$('hostName').value},res=>{if(!res.ok)return msg('homeStatus',res.error);isHost=true;render(res.room)});
+$('join').onclick=()=>socket.emit('room:join',{name:$('guestName').value,code:$('roomCodeInput').value.trim().toUpperCase()},res=>{if(!res.ok)return msg('homeStatus',res.error);isHost=false;render(res.room)});
+socket.on('room:update',render);
+socket.on('notice',s=>alert(s));
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(room.code);$('copy').textContent='Code copié !'}catch(e){prompt('Copie ce code :',room.code)}};
+$('leave').onclick=()=>{socket.emit('room:leave');room=null;show('home')};
+$('files').onchange=()=>{const f=$('files').files;msg('fileInfo',`${f.length} fichier(s) sélectionné(s). Nomme-les « Artiste - Titre » pour que les réponses soient reconnues.`)};
+$('start').onclick=async()=>{const files=$('files').files;if(!files.length)return msg('lobbyStatus','Ajoute au moins un extrait audio.');$('start').disabled=true;msg('lobbyStatus','Envoi des extraits…');try{const fd=new FormData();Array.from(files).forEach(f=>fd.append('tracks',f));const res=await fetch('/api/upload',{method:'POST',body:fd});if(!res.ok)throw new Error('Envoi impossible');const data=await res.json();uploaded=data.tracks;socket.emit('game:start',{tracks:uploaded,total:Number($('rounds').value)},ans=>{if(!ans.ok)msg('lobbyStatus',ans.error);else msg('lobbyStatus','Partie lancée !')})}catch(e){msg('lobbyStatus','Erreur : '+e.message)}finally{$('start').disabled=false}};
+$('submit').onclick=()=>{const answer=$('answer').value.trim();if(!answer)return msg('gameStatus','Écris une réponse.');socket.emit('game:answer',{answer},res=>{if(!res.ok)msg('gameStatus',res.error);else if(!res.correct)msg('gameStatus','Pas tout à fait, essaie encore !');else msg('gameStatus','Bonne réponse !')})};
+$('answer').onkeydown=e=>{if(e.key==='Enter')$('submit').click()};
+socket.on('game:result',r=>{msg('gameInfo',r.winner?`🎉 ${r.winner} a trouvé !`:'Réponse révélée.');msg('gameStatus',`Réponse : ${r.answer}`);$('submit').disabled=true;$('answer').disabled=true});
+$('reveal').onclick=()=>socket.emit('game:reveal');
+$('next').onclick=()=>socket.emit('game:next',res=>{if(!res.ok)msg('gameStatus',res.error||'Impossible de passer à la suite.')});
+$('backHome').onclick=()=>{socket.emit('room:leave');room=null;show('home')};
+socket.on('connect',()=>{});
+socket.on('disconnect',()=>{if(room)msg('gameStatus','Connexion perdue. Rechargement de la page pour revenir.')});
+</script></body></html>
